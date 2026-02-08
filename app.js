@@ -7,9 +7,9 @@ class LearningApp {
         this.currentTopic = null;
         this.progress = this.loadProgress();
         this.mascotMessages = [
-            "がんばってるね！🎉",
+            "データの旅を楽しんでね！🎉",
             "その調子！💪",
-            "すごい進歩だよ！✨",
+            "点と点がつながってきた！✨",
             "一歩ずつ前進！🚀",
             "知識が増えてきた！📚",
             "いい感じ！👍",
@@ -22,6 +22,41 @@ class LearningApp {
     init() {
         this.renderHome();
         this.initMascot();
+        this.updateJourneyMap();
+    }
+
+    // 旅マップを更新
+    updateJourneyMap() {
+        const journeyMap = document.getElementById('journey-map');
+        if (!journeyMap) return;
+
+        const phases = LEARNING_DATA.phases;
+        let html = '<div class="journey-map-container">';
+
+        phases.forEach((phase, index) => {
+            const progress = this.getPhaseProgress(phase.id);
+            const isComplete = progress === 100;
+            const isCurrent = this.currentPhase === phase.id;
+
+            let statusClass = 'pending';
+            if (isComplete) statusClass = 'complete';
+            else if (progress > 0) statusClass = 'in-progress';
+            if (isCurrent) statusClass += ' current';
+
+            html += `
+                <div class="journey-step ${statusClass}" onclick="app.showPhase(${phase.id})" title="${phase.title}">
+                    <span class="journey-icon">${phase.icon || '📍'}</span>
+                    <span class="journey-label">Ch.${phase.id}</span>
+                </div>
+            `;
+
+            if (index < phases.length - 1) {
+                html += '<div class="journey-connector"></div>';
+            }
+        });
+
+        html += '</div>';
+        journeyMap.innerHTML = html;
     }
 
     // マスコットの初期化
@@ -172,13 +207,14 @@ class LearningApp {
         this.currentPhase = null;
         this.currentTopic = null;
         this.updateBreadcrumb([]);
+        this.updateJourneyMap();
 
         const totalProgress = this.getTotalProgress();
 
         // 励ましメッセージ
         let encouragement = '';
         if (totalProgress === 0) {
-            encouragement = '🎯 さあ、学習をはじめよう！';
+            encouragement = '🎯 さあ、データの旅をはじめよう！';
         } else if (totalProgress < 30) {
             encouragement = '🌱 いいスタートだね！';
         } else if (totalProgress < 60) {
@@ -192,7 +228,7 @@ class LearningApp {
         let html = `
             <div class="progress-overview fade-in">
                 <div>
-                    <span class="progress-text">全体の進捗</span>
+                    <span class="progress-text">データの旅 - 全体の進捗</span>
                     <div style="font-size: 0.85rem; color: #888; margin-top: 0.3rem;">${encouragement}</div>
                 </div>
                 <span class="progress-percentage">${totalProgress}%</span>
@@ -200,25 +236,24 @@ class LearningApp {
             <div class="phase-grid">
         `;
 
-        const phaseEmojis = ['🌟', '🔧', '☁️', '🏢', '💡'];
-
         LEARNING_DATA.phases.forEach((phase, index) => {
             const progress = this.getPhaseProgress(phase.id);
             const isComplete = progress === 100;
-            const topicTags = phase.topics.slice(0, 4).map(t => {
+            const topicTags = phase.topics.slice(0, 3).map(t => {
                 const done = this.isTopicComplete(phase.id, t.id);
                 return `<span class="topic-tag">${done ? '✓ ' : ''}${t.title}</span>`;
             }).join('');
-            const moreCount = phase.topics.length - 4;
+            const moreCount = phase.topics.length - 3;
             const moreTag = moreCount > 0 ? `<span class="topic-tag">+${moreCount}more</span>` : '';
 
             html += `
                 <div class="phase-card phase-${phase.id} fade-in" onclick="app.showPhase(${phase.id})" style="animation-delay: ${index * 0.1}s">
                     <h2>
-                        <span class="phase-number">${phaseEmojis[phase.id]} Phase ${phase.id}</span>
+                        <span class="phase-number">${phase.icon || '📍'} Chapter ${phase.id}</span>
                         ${phase.title}
                         ${isComplete ? '<span style="margin-left: auto;">🏆</span>' : ''}
                     </h2>
+                    <p class="phase-subtitle">${phase.subtitle || ''}</p>
                     <p>${phase.description}</p>
                     <div class="phase-topics">
                         ${topicTags}
@@ -246,16 +281,27 @@ class LearningApp {
 
         this.updateBreadcrumb([
             { text: '🏠 ホーム', action: 'renderHome' },
-            { text: `Phase ${phase.id}: ${phase.title}`, action: null }
+            { text: `Chapter ${phase.id}: ${phase.title}`, action: null }
         ]);
+        this.updateJourneyMap();
 
         const progress = this.getPhaseProgress(phaseId);
         const completedCount = phase.topics.filter(t => this.isTopicComplete(phaseId, t.id)).length;
 
         let html = `
+            <div class="chapter-intro fade-in">
+                <div class="chapter-header">
+                    <span class="chapter-icon">${phase.icon || '📍'}</span>
+                    <div>
+                        <h2>Chapter ${phase.id}: ${phase.title}</h2>
+                        <p class="chapter-subtitle">${phase.subtitle || ''}</p>
+                    </div>
+                </div>
+                ${phase.intro ? `<p class="chapter-intro-text">${phase.intro}</p>` : ''}
+            </div>
             <div class="progress-overview fade-in">
                 <div>
-                    <span class="progress-text">Phase ${phase.id} の進捗</span>
+                    <span class="progress-text">Chapter ${phase.id} の進捗</span>
                     <div style="font-size: 0.85rem; color: #888; margin-top: 0.3rem;">
                         ${completedCount} / ${phase.topics.length} トピック完了
                     </div>
@@ -307,9 +353,10 @@ class LearningApp {
 
         this.updateBreadcrumb([
             { text: '🏠 ホーム', action: 'renderHome' },
-            { text: `Phase ${phase.id}`, action: `showPhase(${phaseId})` },
+            { text: `Chapter ${phase.id}`, action: `showPhase(${phaseId})` },
             { text: topic.title, action: null }
         ]);
+        this.updateJourneyMap();
 
         let quizHtml = '';
         if (topic.quiz && topic.quiz.length > 0) {
@@ -320,15 +367,15 @@ class LearningApp {
                         <div class="quiz-question" id="quiz-${qIndex}">
                             <p>Q${qIndex + 1}. ${q.question}</p>
                             <div class="quiz-options">
-                                ${q.options.map((opt, optIndex) => `
-                                    <div class="quiz-option" onclick="app.checkAnswer(${qIndex}, ${optIndex}, ${q.correct})">
-                                        ${opt}
+                                ${q.options.map((opt, optIndex) => {
+                                    const optText = typeof opt === 'object' ? opt.text : opt;
+                                    return `
+                                    <div class="quiz-option" data-explanation="${typeof opt === 'object' ? this.escapeHtml(opt.explanation) : ''}" onclick="app.checkAnswer(${qIndex}, ${optIndex}, ${q.correct})">
+                                        ${optText}
                                     </div>
-                                `).join('')}
+                                `}).join('')}
                             </div>
-                            <div class="quiz-feedback" id="feedback-${qIndex}">
-                                <p>${q.explanation}</p>
-                            </div>
+                            <div class="quiz-feedback" id="feedback-${qIndex}"></div>
                         </div>
                     `).join('')}
                 </div>
@@ -356,7 +403,7 @@ class LearningApp {
         if (nextTopic) {
             navButtons += `<button class="btn" onclick="app.showTopic(${phaseId}, '${nextTopic.id}')">次へ →</button>`;
         } else {
-            navButtons += `<button class="btn" onclick="app.showPhase(${phaseId})">Phase完了 🎉</button>`;
+            navButtons += `<button class="btn" onclick="app.showPhase(${phaseId})">Chapter完了 🎉</button>`;
         }
         navButtons += '</div>';
 
@@ -371,6 +418,97 @@ class LearningApp {
 
         document.getElementById('app').innerHTML = html;
         window.scrollTo(0, 0);
+
+        // 用語ポップアップのイベントを設定
+        this.setupTermPopups();
+    }
+
+    // 用語ポップアップを設定
+    setupTermPopups() {
+        const terms = document.querySelectorAll('.term');
+        terms.forEach(term => {
+            term.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.showTermPopup(term);
+            });
+        });
+
+        // ポップアップ外をクリックしたら閉じる
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.term-popup') && !e.target.closest('.term')) {
+                this.hideTermPopup();
+            }
+        });
+    }
+
+    // 用語ポップアップを表示
+    showTermPopup(termElement) {
+        // 既存のポップアップを削除
+        this.hideTermPopup();
+
+        const termKey = termElement.dataset.term;
+        const glossaryEntry = typeof GLOSSARY !== 'undefined' ? GLOSSARY[termKey] : null;
+
+        if (!glossaryEntry) return;
+
+        const popup = document.createElement('div');
+        popup.className = 'term-popup';
+        popup.innerHTML = `
+            <div class="term-popup-header">
+                <span class="term-popup-title">${glossaryEntry.term}</span>
+                <span class="term-popup-reading">${glossaryEntry.reading}</span>
+                <button class="term-popup-close" onclick="app.hideTermPopup()">×</button>
+            </div>
+            <div class="term-popup-body">
+                <p>${glossaryEntry.description}</p>
+                ${glossaryEntry.example ? `<div class="term-popup-example"><strong>例：</strong>${glossaryEntry.example}</div>` : ''}
+            </div>
+        `;
+
+        document.body.appendChild(popup);
+
+        // 位置を計算
+        const rect = termElement.getBoundingClientRect();
+        const popupRect = popup.getBoundingClientRect();
+
+        let top = rect.bottom + window.scrollY + 10;
+        let left = rect.left + window.scrollX;
+
+        // 画面右端からはみ出る場合は左にずらす
+        if (left + popupRect.width > window.innerWidth - 20) {
+            left = window.innerWidth - popupRect.width - 20;
+        }
+
+        // 画面下端からはみ出る場合は上に表示
+        if (top + popupRect.height > window.innerHeight + window.scrollY - 20) {
+            top = rect.top + window.scrollY - popupRect.height - 10;
+        }
+
+        popup.style.top = `${top}px`;
+        popup.style.left = `${left}px`;
+        popup.classList.add('show');
+
+        // 用語をハイライト
+        termElement.classList.add('active');
+    }
+
+    // 用語ポップアップを非表示
+    hideTermPopup() {
+        const popup = document.querySelector('.term-popup');
+        if (popup) {
+            popup.remove();
+        }
+        const activeTerm = document.querySelector('.term.active');
+        if (activeTerm) {
+            activeTerm.classList.remove('active');
+        }
+    }
+
+    // HTMLエスケープ
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
     }
 
     // クイズの回答をチェック
@@ -378,6 +516,10 @@ class LearningApp {
         const quizElement = document.getElementById(`quiz-${questionIndex}`);
         const options = quizElement.querySelectorAll('.quiz-option');
         const feedback = document.getElementById(`feedback-${questionIndex}`);
+
+        // 選択した選択肢の解説を取得
+        const selectedOption = options[selectedIndex];
+        const explanation = selectedOption.dataset.explanation || '';
 
         // すべてのオプションの状態をリセット
         options.forEach((opt, index) => {
@@ -390,7 +532,8 @@ class LearningApp {
             }
         });
 
-        // フィードバックを表示
+        // フィードバックを表示（選択した選択肢の解説）
+        feedback.innerHTML = `<p>${explanation}</p>`;
         feedback.classList.add('show');
         if (selectedIndex === correctIndex) {
             feedback.classList.remove('incorrect');
@@ -399,6 +542,48 @@ class LearningApp {
             feedback.classList.remove('correct');
             feedback.classList.add('incorrect');
         }
+
+        // 他の選択肢もクリックで解説を見られるようにする
+        options.forEach((opt, index) => {
+            opt.style.pointerEvents = 'auto';
+            opt.style.cursor = 'pointer';
+            opt.onclick = () => this.showOptionExplanation(questionIndex, index, correctIndex);
+        });
+
+        // ヒントを表示
+        const hintElement = quizElement.querySelector('.quiz-hint');
+        if (!hintElement) {
+            const hint = document.createElement('div');
+            hint.className = 'quiz-hint';
+            hint.innerHTML = '💡 他の選択肢をクリックすると、その解説も確認できます';
+            quizElement.appendChild(hint);
+        }
+    }
+
+    // 選択肢の解説を表示（回答後に他の選択肢をクリックした場合）
+    showOptionExplanation(questionIndex, optionIndex, correctIndex) {
+        const quizElement = document.getElementById(`quiz-${questionIndex}`);
+        const options = quizElement.querySelectorAll('.quiz-option');
+        const feedback = document.getElementById(`feedback-${questionIndex}`);
+        const option = options[optionIndex];
+        const explanation = option.dataset.explanation || '';
+
+        // フィードバックを更新
+        feedback.innerHTML = `<p>${explanation}</p>`;
+        feedback.classList.add('show');
+        if (optionIndex === correctIndex) {
+            feedback.classList.remove('incorrect');
+            feedback.classList.add('correct');
+        } else {
+            feedback.classList.remove('correct');
+            feedback.classList.add('incorrect');
+        }
+
+        // 選択表示を更新
+        options.forEach((opt, index) => {
+            opt.classList.remove('viewing');
+        });
+        option.classList.add('viewing');
     }
 
     // トピックを完了としてマーク
@@ -411,10 +596,10 @@ class LearningApp {
         const topicIndex = phase.topics.findIndex(t => t.id === topicId);
         const isPhaseNowComplete = this.getPhaseProgress(phaseId) === 100;
 
-        // フェーズ完了時は紙吹雪
+        // Chapter完了時は紙吹雪
         if (!wasPhaseComplete && isPhaseNowComplete) {
             this.showConfetti();
-            this.mascotMessages.push(`Phase ${phaseId} 完了おめでとう！🎊`);
+            this.mascotMessages.push(`Chapter ${phaseId} 完了おめでとう！🎊`);
         }
 
         // マスコットが反応
